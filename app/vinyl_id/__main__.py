@@ -321,7 +321,7 @@ class App:
                         self.spin = None
                         self._save_spin()
                     else:
-                        self._spin_sync()
+                        self._spin_moved()
                         if how in ("new", "flip") and not self.spin.guessed:   # a needle drop at the top of a side
                             self.timer.begin(self.spin.cur["id"], self.clock() - self.s.start_seconds)
                 self._schedule(self.s.settle_seconds, quick=True)
@@ -332,7 +332,7 @@ class App:
                 self._clear_recent()
                 self._mark_start()
                 self.timer.begin(self.spin.cur["id"], self.clock())
-                self._spin_sync()
+                self._spin_moved()
                 self._schedule(self.s.settle_seconds, quick=True)
             elif ev is Event.TRACK_CHANGE and self.spin and (early := self.spin.early_gap(self.clock())):
                 # the title stays; but listen again, in case the record really is somewhere else
@@ -369,7 +369,7 @@ class App:
                     moved = self.spin.track_change(self.clock(), self.det.last_dip)
                     self._keep(self.timer.gap(self.spin, self.clock(), self.det.last_dip, late, moved, was))
                 if moved:
-                    self._spin_sync()
+                    self._spin_moved()
                 else:
                     # Not known what this is yet. It is not the previous song any more, so nothing
                     # heard from here on may be learned into that one.
@@ -388,7 +388,7 @@ class App:
                 self._commit_learning(trim_tail=True, extra_trim=LENGTH_GRACE, hold=doubt)
                 self._clear_recent()
                 self._keep(self.timer.moved_on())
-                self._spin_sync()
+                self._spin_moved()
                 self.start_exact = False     # the new song's own position is still to be heard
                 self._schedule(self.s.settle_seconds, quick=True)
 
@@ -428,6 +428,8 @@ class App:
                     return
                 if track is None:
                     log.info("Not recognized; retrying in %.0f s", self.s.retry_seconds)
+                    if self.spin and self.spin.unshown:
+                        self._spin_sync()        # nothing else to go on: the list's next track it is
                     if self.current_source != "spin":
                         self._reset_learning()   # it may be the next song already: keep nothing unconfirmed
                     if self.current is None and not self.unknown:
@@ -510,7 +512,8 @@ class App:
                     self.spin.named_otherwise = True
                     return None                 # the record has played on unbroken: it is still this album
                 seen = self.spin.mismatch
-                if (self.spin.auto and not self.spin.trusted and seen and seen.get("id") == song_id) \
+                if self.spin.tentative \
+                        or (self.spin.auto and not self.spin.trusted and seen and seen.get("id") == song_id) \
                         or self._record_changed(song.artist, song.album, song_id):
                     # the album was only a guess, or another record is on: let go
                     log.info("Not this album after all; following stopped")
@@ -524,6 +527,7 @@ class App:
                 return None
             self.spin.mismatch = None
             self.spin.sure = True
+            self.spin.unshown = False
             self.spin.seen.add(tr["id"])
             song_id = self.lib.attach_song(song_id, tr)
             j = next(i for i, t in enumerate(self.spin.tracks) if t["id"] == tr["id"])
@@ -537,13 +541,29 @@ class App:
             return song_id
         tr = self.lib.find_track(song.title, song.artist)
         if tr:                                  # auto-attach: tracklist and timer start by themselves
-            tracks = self.lib.album_tracks(tr["album_id"])
-            song_id = self.lib.attach_song(song_id, tr)
-            self.spin = Spin(tr["album_id"], tracks, next(i for i, t in enumerate(tracks) if t["id"] == tr["id"]),
-                             auto=True)
-            log.info("Attached to pre-loaded album %s", tr["album_id"])
-            self._save_spin()
+            song_id = self._attach(song_id, tr)
         return song_id
+
+    def _attach(self, song_id: int, tr: dict) -> int:
+        """Start following the album this track is on, at this track. Returns the song id to use."""
+        tracks = self.lib.album_tracks(tr["album_id"])
+        song_id = self.lib.attach_song(song_id, tr)
+        fetched = bool((self.lib.album(tr["album_id"]) or {}).get("tracks_fetched"))
+        self.spin = Spin(tr["album_id"], tracks, next(i for i, t in enumerate(tracks) if t["id"] == tr["id"]),
+                         auto=True, fetched=fetched)
+        self.spin.seen.add(tr["id"])            # this track was recognized: one more makes the album sure
+        log.info("Attached to pre-loaded album %s", tr["album_id"])
+        self._save_spin()
+        return song_id
+
+    def _spin_moved(self) -> None:
+        """The album moved to another track. Shown at once, unless the album itself is a guess:
+        then what is on screen stays until the new song has been heard."""
+        if self.spin.tentative:
+            self.spin.unshown = True
+            self.current = None                 # nothing heard from here on is learned into the last song
+        else:
+            self._spin_sync()
 
     def _record_changed(self, artist: str, album: str, key) -> bool:
         """An album followed only because a song of it was recognized, not played on unbroken
@@ -589,19 +609,19 @@ class App:
             self.lib.add_tracks(album_id, rel["mbid"], rel["tracks"], fetched=True)
             log.info("Track list fetched for %s - %s (%d tracks)", album["artist"], album["album"],
                      len(rel["tracks"]))
-            self._follow(song_id)
+            self._follow(album_id, song_id)
         except Exception:
             log.exception("Fetching a track list failed")
 
-    def _follow(self, song_id: int) -> None:
+    def _follow(self, album_id: int, song_id: int) -> None:
         """The song on screen has a track list now: start following its album straight away."""
         if self.spin or not self.det.playing or self.current != song_id \
                 or self.current_source not in ("shazam", "local"):
             return
-        found = self._reconcile(song_id)
-        if found is None or not self.spin:
+        tr = self.lib.track_in_album(album_id, song_id)
+        if tr is None:
             return
-        self.current = found
+        self.current = self._attach(song_id, tr)
         if self.start_exact:                               # where in the song we are is already known
             self._apply_position((self.block_i - self.song_start) * BLOCK_SECONDS, self.block_i)
         self.refresh_now()
@@ -621,7 +641,7 @@ class App:
             return False                        # Shazam only knows this track by another name
         key = track.shazam_id or f"{track.title}|{track.artist}"
         seen = self.spin.mismatch
-        if self._record_changed(track.artist, track.album, key):
+        if self.spin.tentative or self._record_changed(track.artist, track.album, key):
             log.info("Another record is on; following stopped")
             self.spin = None
             self._save_spin()
@@ -666,6 +686,7 @@ class App:
     def _spin_sync(self) -> None:
         """The spin moved to a new track: make it the current song."""
         sp = self.spin
+        sp.unshown = False
         sid = self.lib.song_for_track(sp.cur["id"])
         self.current, self.current_source, self.unknown = sid, "spin", False
         if sp.start is not None:
@@ -690,7 +711,7 @@ class App:
                     {"album_id": self.spin.album_id, "track_id": self.spin.cur["id"],
                      "saved": time.time() - max(0.0, idle),
                      "auto": self.spin.auto, "side_ended": self.spin.at_side_end,
-                     "fresh": self.spin.fresh}))
+                     "fresh": self.spin.fresh, "fetched": self.spin.fetched}))
             else:
                 self._spin_file.unlink(missing_ok=True)
         except OSError as exc:
@@ -705,7 +726,8 @@ class App:
                 return None
         except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
             return None
-        spin = Spin(saved["album_id"], tracks, i, auto=bool(saved.get("auto")))
+        spin = Spin(saved["album_id"], tracks, i, auto=bool(saved.get("auto")),
+                    fetched=bool(saved.get("fetched")))
         spin.fresh = bool(saved.get("fresh"))
         if spin.fresh:
             return spin                    # picked with the needle up: the first start is a needle drop

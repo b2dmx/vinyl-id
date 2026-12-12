@@ -21,12 +21,14 @@ FLIP_SETTLE = 60.0           # for this long after such a guess, the next gap is
 
 class Spin:
     def __init__(self, album_id: int, tracks: list[dict], i: int = 0, start: float | None = None,
-                 auto: bool = False) -> None:
+                 auto: bool = False, fetched: bool = False) -> None:
         self.album_id = album_id
         self.tracks = tracks
         self.i = i
         self.start = start
         self.auto = auto                 # attached by itself after Shazam, not picked by hand
+        self.fetched = fetched           # ... on a track list the app got by itself
+        self.unshown = False             # moved to this track on a guess: not shown until it is heard
         self.fresh = not auto            # picked with the needle up, and nothing has played since
         self.stopped_at: float | None = None
         self.at_side_end = False         # the last stop was at the end of a side
@@ -82,6 +84,13 @@ class Spin:
     def trusted(self) -> bool:
         """Recognition has placed two different tracks on this album: it is the right record."""
         return len(self.seen) >= 2
+
+    @property
+    def tentative(self) -> bool:
+        """Followed only because one song named this album, on a list the app fetched: the record
+        on the turntable may be another one with that song on it (a compilation, a soundtrack).
+        Until a second track is recognized, the next track is not shown before it is heard."""
+        return self.fetched and not self.trusted
 
     def late_gap(self, now: float) -> bool:
         """The album moved on a moment ago already (the listed length ran out, or a gap came

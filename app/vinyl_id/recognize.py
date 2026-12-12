@@ -26,6 +26,9 @@ ART_SECONDS = 4                      # how long a cover lookup may hold up showi
 MAX_REDIRECTS = 5
 MB_BUSY_PAUSES = (2, 4)              # seconds waited before asking a busy MusicBrainz again
 MAX_PRESSINGS = 3                    # track lists read while looking for the one with the song heard
+_EDITION = re.compile(    # what a shop adds after an album's name: " - Remastered 2009", ": Deluxe Edition"
+    r"\s*(?:\s-\s|:\s).*\b(remaster(ed)?|deluxe|expanded|anniversary|edition|version|mono|stereo|bonus)\b.*$",
+    re.IGNORECASE)
 _STOP = {"a", "an", "and", "the", "of", "in", "on", "to", "for", "at", "by", "is", "it"}   # MusicBrainz ignores these
 
 
@@ -234,8 +237,8 @@ class Recognizer:
     # --- MusicBrainz (track lists) and Cover Art Archive ---------------------------
     async def _mb(self, path: str, params: dict) -> dict | None:
         """MusicBrainz allows one request per second and wants a descriptive User-Agent."""
-        async with self._mb_lock:
-            for pause in (*MB_BUSY_PAUSES, None):
+        for pause in (*MB_BUSY_PAUSES, None):
+            async with self._mb_lock:        # not held while waiting out a busy answer: others go first
                 wait = 1.1 - (time.monotonic() - self._mb_last)
                 if wait > 0:
                     await asyncio.sleep(wait)
@@ -253,7 +256,7 @@ class Recognizer:
                     return None
                 finally:
                     self._mb_last = time.monotonic()
-                await asyncio.sleep(pause)
+            await asyncio.sleep(pause)
 
     async def search_releases(self, term: str) -> list[dict]:
         """Pressings matching a search, vinyl first, for the 'add album' picker."""
@@ -285,6 +288,7 @@ class Recognizer:
         """The track list of the usual vinyl pressing of an album, which must have the song that
         was heard. False: MusicBrainz has none. None: it could not be asked; try again later."""
         name = re.sub(r"\s*[\(\[].*?[\)\]]", "", album).strip() or album   # "(Remastered)" and the like
+        name = _EDITION.sub("", name).strip() or name                       # "Abbey Road - Remastered"
         who = re.split(r"\s+(?:feat\.?|ft\.|featuring)\s+", artist, flags=re.IGNORECASE)[0].strip()
         if not _norm(name) or not _norm(who):
             return False

@@ -86,7 +86,7 @@ To hear the record in more rooms, group those speakers onto the line-in player i
 
 Open the Vinyl ID page.
 
-- **Track lists come by themselves.** The first time a song from a new album is recognized, Vinyl ID asks MusicBrainz (sending the artist and album name) for the usual vinyl pressing that has that song, usually within seconds. Albums MusicBrainz has no vinyl entry for are left without one, and have no progress bar.
+- **Track lists come by themselves.** The first time a song from a new album is recognized, Vinyl ID asks MusicBrainz (sending the artist and album name) for the usual vinyl pressing that has that song, usually within seconds. Until a second track of that album is heard, the list is a guess: the next track is shown once it is heard, so a compilation never shows another album's track. Albums MusicBrainz has no vinyl entry for are left without one, and have no progress bar.
 - **Add an album** from MusicBrainz to pick the entry that matches your record (LP, year, label): ahead of playing it, or to replace a fetched list that differs from your pressing.
 - **Now spinning:** choose an album and where the needle is, if Vinyl ID hasn't worked it out by itself.
 - **Not right?** on the playing song corrects it, and Vinyl ID learns the correction.
@@ -125,6 +125,6 @@ The code is [MIT](LICENSE). The Vinyl ID logo and icons (everything in `assets/`
 
 <p align="center">
   <a href="LICENSE">MIT</a> · <a href="https://ko-fi.com/goobis2dmx">Support on Ko-fi</a><br><br>
-  Vinyl ID v0.14.0 by Goobis<br>
+  Vinyl ID v0.14.1 by Goobis<br>
   AI was used to help develop this application
 </p>

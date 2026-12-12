@@ -727,7 +727,7 @@ class Library(TrackMixin):
 
     @locked
     def album(self, album_id: int) -> dict | None:
-        r = self.db.execute("SELECT id, artist, album, lp_covers FROM albums WHERE id=?", (album_id,)).fetchone()
+        r = self.db.execute("SELECT id, artist, album, lp_covers, tracks_fetched FROM albums WHERE id=?", (album_id,)).fetchone()
         return dict(r) if r else None
 
     @locked

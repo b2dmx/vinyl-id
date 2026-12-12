@@ -151,3 +151,50 @@ def test_a_fetched_list_goes_with_the_last_song(tmp_path):
         asyncio.run(forget())
         assert len(app.lib.albums(f"LP {fetched}")) == left
         assert len(app.lib.album_tracks(album)) == 3 * left and (app.spin is None) == fetched
+
+
+def _two_songs(tmp_path, monkeypatch, second, length=60):
+    """Song One, a gap, then `second` (what Shazam says the next song is; None = it does not know)."""
+    silence = lambda s: np.zeros(SAMPLE_RATE * s, np.int16)       # noqa: E731
+    side = np.concatenate([fake_song(11, 60), silence(3), fake_song(31, length), silence(50)])
+    holder = {}
+
+    async def heard(self, pcm):
+        if holder["app"].clock.t < 62:
+            return Track("Song One", "The Band", "Test LP", "", "shz1")
+        return second
+
+    async def release(self, artist, album, title):
+        return {"mbid": "mb-1", "tracks": tracks()} if album == "Test LP" else False
+
+    monkeypatch.setattr(Recognizer, "vinyl_release", release)
+    app = _run(tmp_path, monkeypatch, side, heard, before=lambda a: holder.update(app=a))
+    return app, [(i["title"], i["source"]) for i in app.pub.infos]
+
+
+def test_a_compilation_never_shows_the_fetched_albums_next_track(tmp_path, monkeypatch):
+    app, shown = _two_songs(tmp_path, monkeypatch, Track("Other Hit", "The Band", "Other LP", "", "shz9"), 120)
+    assert {t for t, _ in shown} == {"Song One", "Other Hit"}     # never "Song Two", not for a moment
+    assert app.spin is None
+    songs = [s["title"] for a in app.lib.albums() for s in app.lib.album_songs(a["id"])]
+    assert sorted(songs) == ["Other Hit", "Song One"]             # and no song saved that never played
+
+
+def test_the_second_track_heard_makes_a_fetched_album_sure(tmp_path, monkeypatch):
+    app, shown = _two_songs(tmp_path, monkeypatch, Track("Song Two", "The Band", "Test LP", "", "shz2"))
+    assert [t for t, _ in shown if t != "Song One"][0] == "Song Two (Remastered)"
+    assert ("Song Two (Remastered)", "spin") not in shown         # shown when heard, not on a guess
+    assert app.spin and app.spin.trusted and not app.spin.tentative and app.spin.i == 1
+
+
+def test_a_track_nobody_knows_is_taken_from_the_fetched_list(tmp_path, monkeypatch):
+    app, shown = _two_songs(tmp_path, monkeypatch, None)
+    assert ("Song Two (Remastered)", "spin") in shown and not any(s == "unknown" for _, s in shown)
+
+
+def test_album_names_as_shops_write_them():
+    search = {"releases": [found("mb-1", 3, "1979")]}
+    for album in ("Test LP - Remastered 2009", "Test LP: Deluxe Edition", "Test LP (2011 Remaster)"):
+        rel, asked = ask(search, album=album)
+        assert rel and asked[0].startswith('release:"Test LP" AND'), album
+    assert ask(search, album="Test LP - Live")[1][0].startswith('release:"Test LP - Live"')
