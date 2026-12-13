@@ -2,9 +2,10 @@ configuration:
   audio_source:
     name: Audio source
     description: >-
-      How the record reaches Vinyl ID. Sendspin (recommended) or AirPlay: a silent speaker,
-      Vinyl ID Listener, appears in Music Assistant, and the Vinyl ID integration connects
-      your record to it. Stream: Vinyl ID reads the address below and Music Assistant is not needed.
+      How the record reaches Vinyl ID. Leave it on sendspin unless you know you need another.
+      sendspin or airplay (airplay is not tested yet): a silent speaker, Vinyl ID Listener,
+      appears in Music Assistant, and the Vinyl ID integration connects your record to it.
+      stream: Vinyl ID reads the Stream address and Music Assistant is not needed.
   audio_input:
     name: Stream address
     description: >-
@@ -16,12 +17,11 @@ configuration:
       Save a fingerprint of each song so replays are identified on this device,
       without the internet. Off: always ask Shazam. Covers and your edits are saved either way.
   signal_threshold_db:
-    name: Quiet level (signal threshold, dB)
+    name: Quiet level (dB)
     description: >-
-      The level of your turntable when it is on but no record is playing. Leave it at -50 and
-      Vinyl ID finds it by itself, about half a minute after it first hears the turntable with
-      the needle up; the button at the bottom of the Vinyl ID page sets it at once. A number
-      you type here is used as it is. A record starts once the sound is 12 dB above it.
+      Leave this empty. Vinyl ID then learns how quiet your turntable is with the needle up,
+      by itself. Only type a number (for example -60) to set that level yourself; it is then
+      used as it is and never adjusted. A record starts once the sound is 12 dB above it.
   receiver_name:
     name: Listener name
     description: >-

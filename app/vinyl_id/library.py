@@ -744,6 +744,34 @@ class Library(TrackMixin):
         return [dict(r) for r in rows]
 
     @locked
+    def loose_songs(self) -> list[dict]:
+        """Learned songs that are on no album (Shazam named none), so the page can still show them."""
+        rows = self.db.execute(
+            "SELECT id, title, artist, plays, last_played FROM songs "
+            "WHERE album_id IS NULL OR album_id NOT IN (SELECT id FROM albums) ORDER BY title").fetchall()
+        return [dict(r) for r in rows]
+
+    @locked
+    def remove_album(self, album_id: int) -> list[int] | None:
+        """Take an album out of the library: its track list and everything learned from it.
+        Its covers are set aside for a while. Returns the songs that went, or None for no such album."""
+        a = self.db.execute("SELECT id, artist, album FROM albums WHERE id=?", (album_id,)).fetchone()
+        if not a:
+            return None
+        songs = [r["id"] for r in self.db.execute("SELECT id FROM songs WHERE album_id=?", (album_id,))]
+        for sid in songs:
+            self.db.execute("DELETE FROM hashes WHERE song_id=?", (sid,))
+            self.db.execute("DELETE FROM aliases WHERE song_id=?", (sid,))
+        self.db.execute("DELETE FROM songs WHERE album_id=?", (album_id,))
+        self._set_aside(self.art_dir / f"{album_id}.jpg", a["artist"], a["album"], None)
+        for p in self.art_dir.glob(f"{album_id}-disc*.jpg"):
+            self._set_aside(p, a["artist"], a["album"], int(p.stem.split("-disc")[1]))
+        self.db.execute("DELETE FROM tracks WHERE album_id=?", (album_id,))
+        self.db.execute("DELETE FROM albums WHERE id=?", (album_id,))
+        self.db.commit()
+        return songs
+
+    @locked
     def add_album(self, artist: str, album: str) -> int:
         """Manually add an album (or return the existing one with that name)."""
         self.db.execute("INSERT OR IGNORE INTO albums (artist, album) VALUES (?, ?)", (artist, album))

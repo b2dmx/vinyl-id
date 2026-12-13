@@ -17,3 +17,9 @@ pytest_plugins = ["pytest_homeassistant_custom_component"]
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     yield
+
+
+@pytest.fixture(autouse=True)
+def no_app_on_this_machine(aioclient_mock):
+    """No Vinyl ID app answers at the usual address, so set-up asks for the address."""
+    aioclient_mock.get("http://127.0.0.1:8780/api/status?tracks=0", status=404)

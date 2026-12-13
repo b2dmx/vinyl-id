@@ -29,6 +29,6 @@ services:
       # Blank = anyone on your network.
       EDIT_FROM: ""
       # The level of your turntable when it is on but not playing. Easier: the button on the page.
-      SIGNAL_THRESHOLD_DB: -50   # at -50 it is found automatically
+      SIGNAL_THRESHOLD_DB: ""    # empty: found automatically; a number is used as it is
       LEARN: "true"            # false = always ask Shazam
       MAX_LIBRARY_MB: 0        # stop learning at this size on disk; 0 = no limit

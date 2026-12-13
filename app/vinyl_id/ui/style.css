@@ -163,8 +163,8 @@ h3 { font-size: 16px; line-height: 24px; }
 .tile { position: relative; display: grid; gap: 8px; align-content: start; padding: 8px 8px 12px; border: 0; text-align: left;
   background: var(--card); border-radius: 12px; cursor: pointer; overflow: hidden; }
 .tile .art { width: 100%; height: auto; aspect-ratio: 1; }
-.tile .t { font-weight: 500; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile .a { font-size: 14px; color: var(--muted); padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -8px; }
+.tile .t { font-weight: 500; padding: 0 4px; overflow-wrap: anywhere; }
+.tile .a { font-size: 14px; color: var(--muted); padding: 0 4px; overflow-wrap: anywhere; margin-top: -8px; }
 .tile .chips { padding: 0 4px; display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---- lists ---- */
@@ -200,7 +200,8 @@ dialog::backdrop { background: rgb(0 0 0 / .32); }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--inverse); color: var(--on-inverse);
   border-radius: 4px; padding: 12px 16px; font-size: 14px; max-width: calc(100vw - 32px); box-shadow: var(--elev-2);
   opacity: 0; pointer-events: none; transition: opacity var(--m3-effects-default-ms) var(--m3-effects-default); z-index: 10; }
-#toast.on { opacity: 1; }
+#toast.on { opacity: 1; pointer-events: auto; cursor: pointer; }
+.view-only #toast { bottom: 88px; }
 
 /* ---- about ---- */
 .about { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 24px; }
@@ -229,3 +230,45 @@ dialog::backdrop { background: rgb(0 0 0 / .32); }
 .tile.left { cursor: default; text-align: left; display: grid; gap: 6px; align-content: start; }
 .tile.left::before { display: none; }
 .len-src { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+/* read by screen readers only */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* getting started */
+.steps { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; align-items: start; color: var(--muted); }
+.steps li.ok, .steps li.next { color: var(--on); }
+.steps b { font-weight: 500; }
+.dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 500;
+  background: var(--s-highest); color: var(--muted); }
+.steps li.ok .dot { background: var(--good-tint); color: var(--good); }
+.steps li.next .dot { background: var(--primary); color: var(--on-primary); }
+
+/* groups and fold-outs in windows */
+.group { display: grid; gap: 8px; align-content: start; min-width: 0; }
+details > summary { cursor: pointer; padding: 8px 4px; border-radius: 8px; font-weight: 500; font-size: 14px; color: var(--primary); }
+details[open] > summary { margin-bottom: 8px; }
+.levels { max-width: 100%; }
+.levels > * + * { margin-top: 8px; }
+.lvl { display: flex; gap: 4px 16px; flex-wrap: wrap; justify-content: center; }
+.lvl b { font-weight: 500; color: var(--on); }
+.row.end { justify-content: flex-end; }
+.dlg-foot .left { margin-right: auto; }
+.dlg-body:last-child { padding-bottom: 24px; }
+.btn[aria-pressed="false"] { background: none; color: var(--primary); }
+.btn.text.danger, .btn.danger { background: var(--error-c); color: var(--on-error-c); }
+.trk > span:nth-child(2) { overflow-wrap: anywhere; min-width: 0; }
+.trk.edit { grid-template-columns: 40px 1fr 64px; padding: 6px 8px 6px 16px; }
+.trk.edit .len-src { display: block; white-space: normal; }
+
+/* view only: floats, never pushes the page */
+#viewonly { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 9; width: max-content;
+  max-width: calc(100vw - 32px); background: var(--tertiary-c); color: var(--on-tertiary-c); border-radius: 12px;
+  padding: 12px 16px; font-size: 14px; box-shadow: var(--elev-2); text-align: center; }
+
+/* fingers need more room than a mouse */
+@media (pointer: coarse) {
+  .btn { height: 48px; } .btn.sm { height: 40px; }
+  .icon-btn { width: 48px; height: 48px; }
+  .len-in { height: 44px; }
+}

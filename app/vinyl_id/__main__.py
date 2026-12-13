@@ -924,12 +924,30 @@ class App:
             self._compact_due = True      # not while a record plays
         else:
             self._bg(self.lib.compact)    # so a full library can learn again
+        self._forgotten({song_id})
+
+    def remove_album(self, album_id: int) -> bool:
+        """Take an album, its track list and what was learned from it out of the library."""
+        if self.spin and self.spin.album_id == album_id:
+            self.end_spin()
+        songs = self.lib.remove_album(album_id)
+        if songs is None:
+            return False
+        if self.det.playing:
+            self._compact_due = True
+        else:
+            self._bg(self.lib.compact)
+        self._forgotten(set(songs))
+        return True
+
+    def _forgotten(self, songs: set[int]) -> None:
+        """These songs just left the library."""
         self.pub.library(self.lib.size())
         if self.busy and self.det.playing:
             # a lookup under way may be about to name this very song: its answer is dropped
             self.epoch += 1
             self.next_check = self.clock()
-        if song_id == self.current:
+        if self.current in songs:
             self.current = None
             self._reset_learning()
             self.pub.track(None)

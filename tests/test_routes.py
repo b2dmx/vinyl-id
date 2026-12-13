@@ -251,3 +251,44 @@ def test_the_quiet_level_is_set_from_the_page(tmp_path, monkeypatch):
 
 def changed_option(tmp_path):
     return main_mod.App(Settings(data_dir=str(tmp_path), audio_input="x", signal_threshold_db=-40))
+
+
+def test_an_album_can_be_removed_and_its_cover_is_kept(tmp_path, monkeypatch):
+    async def check(app, c):
+        album_id, song_id = await new_album(c)
+        other, kept = await new_album(c, album="Other LP", song="Stays")
+        app.lib.add_tracks(album_id, "mb-1", tracks())
+        assert (await c.post(f"/api/albums/{album_id}/art", json=PIC)).status == 200
+        assert (await c.post("/api/spin", json={"album_id": album_id})).status == 200
+        assert (await c.delete(f"/api/albums/{album_id}")).status == 200
+        assert app.spin is None and app.lib.album(album_id) is None and app.lib.song(song_id) is None
+        assert app.lib.album_tracks(album_id) == [] and app.lib.song(kept) is not None
+        assert [x["album"] for x in await (await c.get("/api/leftovers")).json()] == ["LP"]
+        assert (await c.delete(f"/api/albums/{album_id}")).status == 404
+
+    serve(tmp_path, monkeypatch, check)
+
+
+def test_songs_on_no_album_are_listed(tmp_path, monkeypatch):
+    async def check(app, c):
+        await new_album(c)
+        loose = app.lib.add_song(None, "Single", "Someone")
+        got = await (await c.get("/api/songs/loose")).json()
+        assert [(s["id"], s["title"]) for s in got] == [(loose, "Single")]
+        assert (await c.delete(f"/api/songs/{loose}")).status == 200
+        assert await (await c.get("/api/songs/loose")).json() == []
+
+    serve(tmp_path, monkeypatch, check)
+
+
+def test_the_page_is_told_when_it_may_only_look(tmp_path, monkeypatch):
+    async def check(app, c):
+        assert (await (await c.get("/api/status")).json())["can_edit"] is False
+        assert (await c.post("/api/albums", json={"artist": "A", "album": "B"})).status == 403
+
+    serve(tmp_path, monkeypatch, check, edit_from="10.9.8.7")
+
+    async def free(app, c):
+        assert (await (await c.get("/api/status")).json())["can_edit"] is True
+
+    serve(tmp_path, monkeypatch, free)

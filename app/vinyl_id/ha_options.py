@@ -27,7 +27,7 @@ env = {
     "AUDIO_SOURCE": opts.get("audio_source", "sendspin"),
     "AUDIO_INPUT": opts.get("audio_input") or "",
     "LEARN": str(opts.get("learn", True)).lower(),
-    "SIGNAL_THRESHOLD_DB": str(opts.get("signal_threshold_db", -50)),
+    "SIGNAL_THRESHOLD_DB": str(opts.get("signal_threshold_db") or ""),   # empty: found automatically
     "RECEIVER_NAME": opts.get("receiver_name") or "Vinyl ID Listener",
     "DATA_DIR": "/data",
     "WEB_PORT": "8780",

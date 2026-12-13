@@ -95,7 +95,9 @@ def build(app: App) -> web.Application:
     async def status(req):
         """?tracks=0 leaves the album's track list out (for things that ask every few seconds)."""
         st = app.status(tracks=req.query.get("tracks") != "0")
-        return web.json_response({**st, "signature": SIGNATURE, "ai_note": AI_NOTE})
+        # can_edit: whether a change sent the way this was asked would be let through
+        return web.json_response({**st, "signature": SIGNATURE, "ai_note": AI_NOTE, "can_edit": refusal(req) is None,
+                                  "source": os.environ.get("AUDIO_SOURCE", "sendspin")})
 
     @routes.post("/api/quiet-level")
     async def quiet_level(_):
@@ -140,6 +142,18 @@ def build(app: App) -> web.Application:
     @routes.get("/api/albums/{id:\\d+}/songs")
     async def album_songs(req):
         return web.json_response(lib.album_songs(int(req.match_info["id"])))
+
+    @routes.get("/api/songs/loose")
+    async def loose_songs(_):
+        """Learned songs that are on no album."""
+        return web.json_response(lib.loose_songs())
+
+    @routes.delete("/api/albums/{id:\\d+}")
+    async def remove_album(req):
+        """The album, its track list and what was learned from it; covers are kept for 30 days."""
+        if not app.remove_album(int(req.match_info["id"])):
+            raise web.HTTPNotFound(text="That album is gone")
+        return web.json_response({"ok": True})
 
     @routes.get("/api/albums/{id:\\d+}/art")
     async def art(req):
@@ -374,16 +388,21 @@ def build(app: App) -> web.Application:
         ip = getattr(ip, "ipv4_mapped", None) or ip
         return any(ip in net for net in allowed)
 
+    def refusal(req) -> str | None:
+        """Why a change asked for this way is not let through (None: it is)."""
+        # Home Assistant's own door (the sidebar page) has checked who is asking already
+        if not (via_ha and req.remote == INGRESS) and from_another_site(req):
+            return "Changes only work from the Vinyl ID page itself"
+        if limited and not may_edit(req.remote):
+            return "Changes only work from the Vinyl ID page inside Home Assistant (the sidebar, or Open Web UI on the app's page)"
+        return None
+
     @web.middleware
     async def edits_guard(req, handler):
         """Covers stay readable on the LAN (for displays); changes only from allowed addresses,
         and never from a page of another website the browser happens to have open."""
-        if req.method not in ("GET", "HEAD"):
-            # Home Assistant's own door (the sidebar page) has checked who is asking already
-            if not (via_ha and req.remote == INGRESS) and from_another_site(req):
-                raise web.HTTPForbidden(text="Changes only work from the Vinyl ID page itself")
-            if limited and not may_edit(req.remote):
-                raise web.HTTPForbidden(text="Changes only work from the Vinyl ID page inside Home Assistant (the sidebar, or Open Web UI on the app's page)")
+        if req.method not in ("GET", "HEAD") and (why := refusal(req)):
+            raise web.HTTPForbidden(text=why)
         return await handler(req)
 
     @web.middleware

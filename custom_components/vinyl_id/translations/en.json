@@ -3,39 +3,44 @@
     "step": {
       "user": {
         "title": "Vinyl ID",
-        "description": "Adds a Record Player that shows the song, cover and progress of the record the Vinyl ID app hears. Vinyl ID v0.14.1 by Goobis. AI was used to help develop this application.",
+        "description": "Adds a Record Player that shows the song, cover and progress of your record. Both fields are optional and can be changed later. Vinyl ID v0.15.0 by Goobis. AI was used to help develop this application.",
         "data": {
           "url": "Address of the Vinyl ID app",
-          "speaker": "Speaker that plays your record (optional)",
-          "source_player": "Player your turntable is plugged into (optional)"
+          "speaker": "Your speaker or amp (optional)",
+          "source_player": "The player your turntable is plugged into (optional)"
         },
         "data_description": {
-          "url": "Leave as it is when the app runs on this Home Assistant. For the app on another machine: an address like http://192.168.1.50:8780.",
-          "speaker": "The speaker or amp you listen to records on. The Record Player's volume and power buttons control it. Leave empty to only show what is playing.",
-          "source_player": "The Music Assistant player whose line-in the record is on, for example an Apollo CAST. When that player is idle, Vinyl ID starts its line-in and connects the app to it, also after restarts. It never takes the player away from other music. Leave empty if the record reaches the app another way."
+          "url": "Only asked because no Vinyl ID app answered on this Home Assistant. Start the app first; if it runs on another machine, type its address, like http://192.168.1.50:8780.",
+          "speaker": "What you listen to records on. The Record Player's volume and power buttons then control it. Leave empty to only show what is playing.",
+          "source_player": "The Music Assistant player your turntable goes into, for example an Apollo CAST. Vinyl ID then keeps the record connected to the app by itself, also after restarts, and never takes the player away from other music. Leave empty if the record reaches the app another way."
         }
       },
       "line_in": {
-        "title": "Connections",
-        "description": "How the record gets to your speaker and to the app. Vinyl ID sets these up when a record starts and keeps them that way.",
+        "title": "Almost done",
+        "description": "{found}",
         "data": {
-          "speaker_source": "Your speaker's input for the record (optional)",
-          "source_name": "That player's line-in",
+          "speaker_source": "Which input of your speaker is the record on? (optional)",
+          "source_name": "Which source of that player is its line-in?",
           "listener": "The app's silent speaker"
         },
         "data_description": {
-          "speaker_source": "The input on your speaker or amp that the record player comes in on, for example Optical or Line In. The Record Player switches your speaker to it whenever a record starts. Leave empty to switch inputs yourself.",
-          "source_name": "The line-in in that player's list of sources. If the list is empty, type the name exactly as the player shows it.",
-          "listener": "The speaker the Vinyl ID app created in Music Assistant, named Vinyl ID Listener unless you renamed it in the app. If it is not in the list yet, wait a minute and open this form again. It is hidden from dashboards, since it is not the player to look at. It keeps working and stays under Settings > Entities."
+          "speaker_source": "For example Optical or Line In. The Record Player switches your speaker to it when a record starts. Leave empty to switch inputs yourself.",
+          "source_name": "Pick the line-in from the player's sources. If the list is empty, type its name exactly as the player shows it.",
+          "listener": "The speaker the Vinyl ID app made in Music Assistant, named Vinyl ID Listener. Not in the list yet? Wait a minute and open this form again."
         },
         "sections": {
           "advanced": {
-            "name": "More",
+            "name": "Found for you",
+            "description": "Filled in by Vinyl ID. Change these only if one is wrong.",
             "data": {
+              "source_name": "That player's line-in",
+              "listener": "The app's silent speaker",
               "monitor": "That player's direct / in-sync switch (optional)"
             },
             "data_description": {
-              "monitor": "Only for a player that has a setting to play its line-in either directly or in sync with other rooms, direct listed first. Vinyl ID then picks direct while only that player listens, and in sync when you group other speakers onto the record."
+              "source_name": "The line-in among that player's sources.",
+              "listener": "The speaker the Vinyl ID app made in Music Assistant, named Vinyl ID Listener. It is kept off dashboards, since it is not the player to look at.",
+              "monitor": "Only for a player that can play its line-in either directly or in sync with other rooms. Vinyl ID then uses direct while only that player listens, and in sync when other rooms join."
             }
           }
         }
@@ -63,35 +68,40 @@
       "init": {
         "title": "Record Player",
         "data": {
-          "speaker": "Speaker that plays your record (optional)",
-          "source_player": "Player your turntable is plugged into (optional)"
+          "speaker": "Your speaker or amp (optional)",
+          "source_player": "The player your turntable is plugged into (optional)"
         },
         "data_description": {
-          "speaker": "The speaker or amp you listen to records on. The Record Player's volume and power buttons control it. Leave empty to only show what is playing.",
-          "source_player": "The Music Assistant player whose line-in the record is on, for example an Apollo CAST. When that player is idle, Vinyl ID starts its line-in and connects the app to it, also after restarts. It never takes the player away from other music. Leave empty if the record reaches the app another way."
+          "speaker": "What you listen to records on. The Record Player's volume and power buttons then control it. Leave empty to only show what is playing.",
+          "source_player": "The Music Assistant player your turntable goes into, for example an Apollo CAST. Vinyl ID then keeps the record connected to the app by itself, also after restarts, and never takes the player away from other music. Leave empty if the record reaches the app another way."
         }
       },
       "line_in": {
         "title": "Connections",
-        "description": "How the record gets to your speaker and to the app. Vinyl ID sets these up when a record starts and keeps them that way.",
+        "description": "{found}",
         "data": {
-          "speaker_source": "Your speaker's input for the record (optional)",
-          "source_name": "That player's line-in",
+          "speaker_source": "Which input of your speaker is the record on? (optional)",
+          "source_name": "Which source of that player is its line-in?",
           "listener": "The app's silent speaker"
         },
         "data_description": {
-          "speaker_source": "The input on your speaker or amp that the record player comes in on, for example Optical or Line In. The Record Player switches your speaker to it whenever a record starts. Leave empty to switch inputs yourself.",
-          "source_name": "The line-in in that player's list of sources. If the list is empty, type the name exactly as the player shows it.",
-          "listener": "The speaker the Vinyl ID app created in Music Assistant, named Vinyl ID Listener unless you renamed it in the app. If it is not in the list yet, wait a minute and open this form again. It is hidden from dashboards, since it is not the player to look at. It keeps working and stays under Settings > Entities."
+          "speaker_source": "For example Optical or Line In. The Record Player switches your speaker to it when a record starts. Leave empty to switch inputs yourself.",
+          "source_name": "Pick the line-in from the player's sources. If the list is empty, type its name exactly as the player shows it.",
+          "listener": "The speaker the Vinyl ID app made in Music Assistant, named Vinyl ID Listener. Not in the list yet? Wait a minute and open this form again."
         },
         "sections": {
           "advanced": {
-            "name": "More",
+            "name": "Found for you",
+            "description": "Filled in by Vinyl ID. Change these only if one is wrong.",
             "data": {
+              "source_name": "That player's line-in",
+              "listener": "The app's silent speaker",
               "monitor": "That player's direct / in-sync switch (optional)"
             },
             "data_description": {
-              "monitor": "Only for a player that has a setting to play its line-in either directly or in sync with other rooms, direct listed first. Vinyl ID then picks direct while only that player listens, and in sync when you group other speakers onto the record."
+              "source_name": "The line-in among that player's sources.",
+              "listener": "The speaker the Vinyl ID app made in Music Assistant, named Vinyl ID Listener. It is kept off dashboards, since it is not the player to look at.",
+              "monitor": "Only for a player that can play its line-in either directly or in sync with other rooms. Vinyl ID then uses direct while only that player listens, and in sync when other rooms join."
             }
           }
         }

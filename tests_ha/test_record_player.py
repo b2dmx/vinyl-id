@@ -95,20 +95,19 @@ async def test_listener_is_hidden_and_shown_again(hass, aioclient_mock):
     aioclient_mock.get(f"{URL}/api/status?tracks=0", json=status())
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {CONF_URL: URL, "source_player": "media_player.cast"})
-    assert r["type"] is FlowResultType.FORM and r["step_id"] == "line_in"
-    suggested = {k.schema: (k.description or {}).get("suggested_value") for k in r["data_schema"].schema}
-    assert suggested["source_name"] == "Sendspin Source (CAST)" and suggested["listener"] == ear   # both found
-    r = await hass.config_entries.flow.async_configure(
-        r["flow_id"], {"source_name": "Sendspin Source (CAST)", "listener": ear, "advanced": {}})
     await hass.async_block_till_done()
+    assert r["type"] is FlowResultType.CREATE_ENTRY      # line-in and listener both found: nothing more to ask
     entry = r["result"]
     assert r["options"] == {"source_player": "media_player.cast", "source_name": "Sendspin Source (CAST)", "listener": ear}
     assert reg.async_get(ear).hidden_by is er.RegistryEntryHider.INTEGRATION
 
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"source_player": "media_player.cast"})
+    assert [k.schema for k in r["data_schema"].schema] == ["advanced"]          # what is known is folded away
+    assert suggested(r)["source_name"] == "Sendspin Source (CAST)" and suggested(r)["listener"] == ear
+    assert "Sendspin Source (CAST)" in r["description_placeholders"]["found"]
     await hass.config_entries.options.async_configure(
-        r["flow_id"], {"source_name": "Sendspin Source (CAST)", "listener": mine, "advanced": {"monitor": "select.x"}})
+        r["flow_id"], {"advanced": {"source_name": "Sendspin Source (CAST)", "listener": mine, "monitor": "select.x"}})
     await hass.async_block_till_done()
     assert reg.async_get(ear).hidden_by is None                                 # shown again
     assert reg.async_get(mine).hidden_by is er.RegistryEntryHider.USER          # your own choice is kept
@@ -219,8 +218,9 @@ async def test_the_saved_input_survives_a_speaker_that_cannot_list_its_inputs(ha
     r = await hass.config_entries.options.async_configure(
         r["flow_id"], {CONF_SPEAKER: SPEAKER, "source_player": "media_player.cast"})
     assert r["step_id"] == "line_in" and "speaker_source" not in suggested(r)
+    assert [k.schema for k in r["data_schema"].schema] == ["listener", "advanced"]   # only what was not found is asked
     r = await hass.config_entries.options.async_configure(
-        r["flow_id"], {"source_name": "Line In", "listener": "media_player.ear", "advanced": {}})
+        r["flow_id"], {"listener": "media_player.ear", "advanced": {"source_name": "Line In"}})
     assert r["data"]["speaker_source"] == "Optical"
 
     # an input you emptied yourself is gone, and another speaker starts without one
@@ -241,7 +241,7 @@ async def test_the_monitor_is_guessed_once_and_stays_empty_when_emptied(hass, ai
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {CONF_URL: URL, "source_player": "media_player.cast"})
     assert suggested(r)["monitor"] == "select.cast_line_in_monitor"          # first set-up: found for you
     r = await hass.config_entries.flow.async_configure(
-        r["flow_id"], {"source_name": "Line In", "listener": "media_player.ear", "advanced": {}})   # ... and emptied
+        r["flow_id"], {"listener": "media_player.ear", "advanced": {"source_name": "Line In"}})   # ... and emptied
     await hass.async_block_till_done()
     entry = r["result"]
     assert "monitor" not in entry.options
@@ -380,3 +380,14 @@ async def test_the_second_form_offers_the_speakers_inputs(hass, aioclient_mock):
     assert r["step_id"] == "line_in" and [k.schema for k in r["data_schema"].schema] == ["speaker_source"]
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"speaker_source": "Optical"})
     assert r["options"] == {CONF_SPEAKER: SPEAKER, "speaker_source": "Optical"}
+
+
+async def test_the_app_on_this_machine_is_not_asked_for(hass, aioclient_mock):
+    from custom_components.vinyl_id.const import DEFAULT_URL
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{DEFAULT_URL}/api/status?tracks=0", json=status())
+    r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert [k.schema for k in r["data_schema"].schema] == ["speaker", "source_player"]      # no address field
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {CONF_SPEAKER: SPEAKER})
+    assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"] == {CONF_URL: DEFAULT_URL}
