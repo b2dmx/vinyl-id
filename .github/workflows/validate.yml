@@ -37,7 +37,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - run: pip install pytest-homeassistant-custom-component
+      # habluetooth is held back: its newer versions lack what the test tools expect
+      - run: pip install pytest-homeassistant-custom-component "habluetooth<8"
       - run: pytest -q -c tests_ha/pytest.ini tests_ha
 
   hacs:
