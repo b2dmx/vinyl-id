@@ -391,3 +391,23 @@ async def test_the_app_on_this_machine_is_not_asked_for(hass, aioclient_mock):
     assert [k.schema for k in r["data_schema"].schema] == ["speaker", "source_player"]      # no address field
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {CONF_SPEAKER: SPEAKER})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"] == {CONF_URL: DEFAULT_URL}
+
+
+async def test_one_missed_answer_does_not_take_the_record_away(hass, aioclient_mock):
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    await setup(hass, aioclient_mock, status())
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/api/status?tracks=0", exc=TimeoutError())
+    now = dt_util.utcnow()
+    for k in (1, 2):                                        # two answers missing: still playing
+        async_fire_time_changed(hass, now + timedelta(seconds=3 * k))
+        await hass.async_block_till_done()
+        assert hass.states.get(PLAYER).state == "playing"
+    async_fire_time_changed(hass, now + timedelta(seconds=9))
+    await hass.async_block_till_done()
+    assert hass.states.get(PLAYER).state == "unavailable"   # the third: the app is really away
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{URL}/api/status?tracks=0", json=status())
+    async_fire_time_changed(hass, now + timedelta(seconds=12))
+    await hass.async_block_till_done()
+    assert hass.states.get(PLAYER).state == "playing"
